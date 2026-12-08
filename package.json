@@ -1,0 +1,160 @@
+{
+  "name": "agent-notify",
+  "displayName": "Agent Notify",
+  "description": "Free your attention：Claude Code、Codex、Antigravity、Gemini CLI、Trae、OpenCode、WorkBuddy、OpenClaw、Manus 在任意服务器上完成任务时弹出可点击的 macOS 通知",
+  "version": "0.4.0",
+  "publisher": "agent-notify",
+  "license": "MIT",
+  "icon": "docs/images/icon.png",
+  "keywords": [
+    "claude code",
+    "codex",
+    "antigravity",
+    "gemini cli",
+    "trae",
+    "opencode",
+    "workbuddy",
+    "openclaw",
+    "manus",
+    "notification",
+    "remote ssh",
+    "agent"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "scripts": {
+    "build:notifier": "bash notifier/build.sh",
+    "package": "bash scripts/package.sh"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "agentNotify.setup",
+        "title": "一键安装（守护进程 + 所有服务器 hooks）",
+        "category": "Agent Notify"
+      },
+      {
+        "command": "agentNotify.installHooks",
+        "title": "安装/更新 hooks（选择服务器）",
+        "category": "Agent Notify"
+      },
+      {
+        "command": "agentNotify.uninstallHooks",
+        "title": "卸载 hooks（选择服务器）",
+        "category": "Agent Notify"
+      },
+      {
+        "command": "agentNotify.checkPermission",
+        "title": "检测通知权限",
+        "category": "Agent Notify"
+      },
+      {
+        "command": "agentNotify.setManusKey",
+        "title": "设置 Manus API Key",
+        "category": "Agent Notify"
+      },
+      {
+        "command": "agentNotify.previewSound",
+        "title": "试听提示音",
+        "category": "Agent Notify"
+      },
+      {
+        "command": "agentNotify.test",
+        "title": "发送测试通知",
+        "category": "Agent Notify"
+      },
+      {
+        "command": "agentNotify.history",
+        "title": "查看最近通知",
+        "category": "Agent Notify"
+      },
+      {
+        "command": "agentNotify.status",
+        "title": "查看服务器连接状态",
+        "category": "Agent Notify"
+      },
+      {
+        "command": "agentNotify.restartDaemon",
+        "title": "重启通知守护进程",
+        "category": "Agent Notify"
+      },
+      {
+        "command": "agentNotify.stopDaemon",
+        "title": "停止并移除通知守护进程",
+        "category": "Agent Notify"
+      }
+    ],
+    "configuration": {
+      "title": "Agent Notify",
+      "properties": {
+        "agentNotify.servers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "要监听的服务器（~/.ssh/config 里的 Host 别名）。留空则自动使用 ~/.ssh/config 中的全部 Host。"
+        },
+        "agentNotify.excludeServers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "自动发现时排除的 Host。"
+        },
+        "agentNotify.sound": {
+          "type": "string",
+          "default": "AgentNotify",
+          "enum": [
+            "AgentNotify",
+            "Glass",
+            "Ping",
+            "Hero",
+            "Submarine",
+            "Funk",
+            "Pop",
+            ""
+          ],
+          "enumDescriptions": [
+            "Agent Notify 自带音效：完成、等待确认、出错各用一种",
+            "系统音效 Glass",
+            "系统音效 Ping",
+            "系统音效 Hero",
+            "系统音效 Submarine",
+            "系统音效 Funk",
+            "系统音效 Pop",
+            "静音"
+          ],
+          "description": "通知提示音。默认使用 Agent Notify 自带的三种音效，可运行「Agent Notify: 试听提示音」试听。"
+        },
+        "agentNotify.notifyWaiting": {
+          "type": "boolean",
+          "default": true,
+          "description": "agent 等待你授权（权限确认）时也通知。"
+        },
+        "agentNotify.showResult": {
+          "type": "boolean",
+          "default": true,
+          "description": "通知中附带 agent 最后回复的摘要。"
+        },
+        "agentNotify.nodePath": {
+          "type": "string",
+          "default": "",
+          "description": "守护进程使用的 node 路径，留空自动查找。"
+        }
+      }
+    }
+  }
+}

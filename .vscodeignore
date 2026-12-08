@@ -1,0 +1,10 @@
+.git/**
+.gitignore
+*.vsix
+.DS_Store
+scripts/**
+docs/screenshot-src/**
+notifier/build/**
+notifier/*.swift
+notifier/build.sh
+sounds/make_sounds.py

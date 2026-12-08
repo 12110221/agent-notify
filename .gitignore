@@ -1,0 +1,7 @@
+node_modules/
+*.vsix
+.DS_Store
+notifier/AgentNotify.app/
+notifier/build/
+# 截图渲染用到的 Apple 系统图标，不入库
+docs/screenshot-src/script-editor-icon.png

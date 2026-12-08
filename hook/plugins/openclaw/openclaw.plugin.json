@@ -1,0 +1,10 @@
+{
+  "id": "agent-notify",
+  "name": "Agent Notify",
+  "description": "Agent 运行结束时通过 Agent Notify 在 Mac 上弹出通知",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  }
+}

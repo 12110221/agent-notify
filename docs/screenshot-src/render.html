@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Agent Notify screenshots</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background: #fff;
+  }
+  .stage {
+    position: relative;
+    width: 460px;
+    padding: 18px 18px 22px;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 85% 10%, #f6c9a8 0%, transparent 55%),
+      radial-gradient(90% 80% at 10% 90%, #8fb4e8 0%, transparent 60%),
+      linear-gradient(135deg, #c9b6e4 0%, #f3d3c3 50%, #b9d3ee 100%);
+  }
+  .menubar {
+    height: 24px; margin: -18px -18px 14px; padding: 0 14px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 14px;
+    background: rgba(255,255,255,.35); backdrop-filter: blur(20px);
+    font-size: 12.5px; font-weight: 500; color: #1d1d1f;
+  }
+  .menubar .dot { width: 14px; height: 9px; border: 1.4px solid #1d1d1f; border-radius: 2.5px; position: relative; }
+  .menubar .dot::after { content: ""; position: absolute; inset: 1.2px 4px 1.2px 1.2px; background: #1d1d1f; border-radius: 1px; }
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  .banner {
+    position: relative;
+    display: flex; gap: 11px; align-items: flex-start;
+    padding: 11px 13px 12px 12px;
+    border-radius: 17px;
+    background: rgba(246, 246, 248, .78);
+    backdrop-filter: blur(30px) saturate(1.6);
+    box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 8px 24px rgba(0,0,0,.14);
+    color: #1d1d1f;
+  }
+  .banner img { width: 38px; height: 38px; flex: none; margin-top: 1px; }
+  .txt { flex: 1; min-width: 0; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .title { font-size: 13px; font-weight: 600; line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .time { font-size: 11.5px; color: rgba(0,0,0,.45); flex: none; }
+  .sub { font-size: 13px; font-weight: 500; line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .body { font-size: 13px; line-height: 17px; color: rgba(0,0,0,.82);
+          display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .cursor { position: absolute; right: 70px; bottom: 6px; width: 20px; height: 26px; }
+  .hintrow { display: flex; justify-content: flex-end; margin: -4px 4px 2px; }
+  .hint {
+    font-size: 11.5px; font-weight: 600; color: #fff;
+    background: rgba(40, 90, 230, .9); padding: 3px 8px; border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.2);
+  }
+  .caption { margin-top: 14px; font-size: 12px; font-weight: 500; color: rgba(0,0,0,.6); text-align: center; }
+  #fallback .stage { padding-bottom: 18px; }
+  section:not(:target) { display: none; }
+  section { display: inline-block; }
+</style>
+</head>
+<body>
+
+<section id="clickable">
+  <div class="stage">
+    <div class="menubar"><span class="dot"></span><span>周二 15:42</span></div>
+    <div class="stack">
+      <div class="banner">
+        <img src="agent-notify-icon.png" alt="">
+        <div class="txt">
+          <div class="row"><div class="title">✅ gpu-server-1 · Claude Code 完成</div><div class="time">现在</div></div>
+          <div class="sub">VS Code · 📁 my-project</div>
+          <div class="body">任务：修复登录页的表单校验 bug 并补充单元测试<br>结果：已修复，12 个测试全部通过</div>
+        </div>
+        <svg class="cursor" viewBox="0 0 20 26"><path d="M2 1 L2 20 L7 15.5 L10.5 23.5 L13.5 22.2 L10 14.5 L17 14.5 Z" fill="#000" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="hintrow"><span class="hint">点击通知 → 自动聚焦 gpu-server-1 的 VS Code 窗口</span></div>
+      <div class="banner">
+        <img src="agent-notify-icon.png" alt="">
+        <div class="txt">
+          <div class="row"><div class="title">✅ gpu-server-2 · Codex 完成</div><div class="time">2 分钟前</div></div>
+          <div class="sub">Codex 应用 · 📁 train-pipeline</div>
+          <div class="body">任务：给训练脚本加上断点续训和 wandb 日志<br>结果：已完成，新增 --resume 参数</div>
+        </div>
+      </div>
+      <div class="banner">
+        <img src="agent-notify-icon.png" alt="">
+        <div class="txt">
+          <div class="row"><div class="title">⏳ 本机 · Trae 等待确认</div><div class="time">4 分钟前</div></div>
+          <div class="sub">Trae 应用 · 📁 web-app</div>
+          <div class="body">需要确认运行 npm install｜任务：把首页改成响应式布局</div>
+        </div>
+      </div>
+      <div class="banner">
+        <img src="agent-notify-icon.png" alt="">
+        <div class="txt">
+          <div class="row"><div class="title">✅ gpu-server-3 · Gemini CLI 完成</div><div class="time">6 分钟前</div></div>
+          <div class="sub">终端 iTerm · 📁 data-tools</div>
+          <div class="body">任务：解释这个 loss 为什么发散<br>结果：学习率过大，建议从 3e-4 降到 1e-4</div>
+        </div>
+      </div>
+      <div class="banner">
+        <img src="agent-notify-icon.png" alt="">
+        <div class="txt">
+          <div class="row"><div class="title">✅ Manus 云端 · Manus 完成</div><div class="time">9 分钟前</div></div>
+          <div class="sub">Manus 网页</div>
+          <div class="body">任务：调研 2026 年开源 agent 框架并写一份对比报告</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="fallback">
+  <div class="stage">
+    <div class="menubar"><span class="dot"></span><span>周二 15:42</span></div>
+    <div class="stack">
+      <div class="banner">
+        <img src="script-editor-icon.png" alt="">
+        <div class="txt">
+          <div class="row"><div class="title">✅ gpu-server-1 · Claude Code 完成</div><div class="time">现在</div></div>
+          <div class="sub">VS Code · 📁 my-project</div>
+          <div class="body">任务：修复登录页的表单校验 bug 并补充单元测试<br>结果：已修复，12 个测试全部通过</div>
+        </div>
+      </div>
+    </div>
+    <div class="caption">未开通知权限时的兜底通知：来自「脚本编辑器」，点击不跳转</div>
+  </div>
+</section>
+
+</body>
+</html>
