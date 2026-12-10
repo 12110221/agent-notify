@@ -287,11 +287,17 @@ function watchLocal() {
 }
 
 // ---------- 远端：ssh 长连接 tail -F ----------
+// 堡垒机保护：正常情况下每台服务器只保持 1 条长连接，不轮询。
+// 断线重连从 60 秒开始翻倍，最长 30 分钟；连接稳定 10 分钟以上才重置间隔，避免"连上就被踢"时高频重连。
+// 认证失败、主机名无法解析等重试也不会好的错误，直接停止该服务器的重连，等待人工处理。
+const RETRY_MIN = 60, RETRY_MAX = 30 * 60, STABLE_MS = 10 * 60 * 1000;
+const FATAL_SSH = /Permission denied|Too many authentication failures|Could not resolve hostname|Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED|account (?:is )?(?:locked|disabled|expired)|被锁定|已禁用/i;
+
 class RemoteWatcher {
   constructor(host) {
     this.host = host;
     this.lastTs = null; // 远端时钟下最后一条事件的时间
-    this.backoff = 5;
+    this.backoff = RETRY_MIN;
     this.stopped = false;
     this.start();
   }
@@ -308,9 +314,11 @@ class RemoteWatcher {
     const p = spawn('/usr/bin/ssh', [
       '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20',
       '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=3',
+      '-o', 'ClearAllForwardings=yes', // 不建 ~/.ssh/config 里的端口转发，避免与 VS Code 抢端口
       this.host, remote,
     ], { stdio: ['ignore', 'pipe', 'pipe'] });
     this.proc = p;
+    const startedAt = Date.now();
     let stderr = '';
     let remoteNow = 0;
     const onLine = (l) => {
@@ -319,7 +327,6 @@ class RemoteWatcher {
       if (ev._now) {
         remoteNow = ev._now;
         if (this.lastTs === null) this.lastTs = ev._now;
-        this.backoff = 5;
         setStatus(this.host, { state: 'connected', since: Date.now(), error: '' });
         return;
       }
@@ -335,9 +342,17 @@ class RemoteWatcher {
       const msg = stderr.replace(/Welcome to JumpServer SSH Server\s*/g, '').trim();
       log(`[${this.host}] ssh 退出 code=${code} ${msg}`);
       if (this.stopped) return;
-      setStatus(this.host, { state: 'disconnected', error: msg || `ssh 退出 (${code})` });
-      setTimeout(() => this.start(), this.backoff * 1000);
-      this.backoff = Math.min(this.backoff * 2, 120);
+      if (FATAL_SSH.test(msg)) {
+        log(`[${this.host}] 认证/配置错误，已停止重连，修复后在 VS Code 运行"重启通知守护进程"`);
+        setStatus(this.host, { state: 'disconnected', error: `已停止重连：${msg}` });
+        return;
+      }
+      if (Date.now() - startedAt >= STABLE_MS) this.backoff = RETRY_MIN; // 稳定连接过才重置
+      const wait = Math.round(this.backoff * (0.8 + Math.random() * 0.4)); // 加抖动，多台服务器不同时重连
+      log(`[${this.host}] ${wait} 秒后重连`);
+      setStatus(this.host, { state: 'disconnected', error: (msg || `ssh 退出 (${code})`) + `（${wait} 秒后重连）` });
+      setTimeout(() => this.start(), wait * 1000);
+      this.backoff = Math.min(this.backoff * 2, RETRY_MAX);
     });
   }
 
