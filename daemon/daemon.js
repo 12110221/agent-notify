@@ -79,6 +79,16 @@ function clip(s, n) {
   return s.length > n ? s.slice(0, n - 1) + '…' : s;
 }
 
+// 事件发生时间（hook 写入的 ts，单位秒）；没有或明显不对时用当前时间。不是今天的加上日期。
+function eventTime(ev) {
+  const now = Date.now();
+  let ms = Number(ev.ts) * 1000;
+  if (!Number.isFinite(ms) || Math.abs(ms - now) > 86400 * 1000) ms = now;
+  const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
+  const hm = `${p(d.getHours())}:${p(d.getMinutes())}`;
+  return d.toDateString() === new Date(now).toDateString() ? hm : `${p(d.getMonth() + 1)}-${p(d.getDate())} ${hm}`;
+}
+
 function notify(ev, server) {
   if (!ev || !ev.id || seen.has(ev.id)) return;
   seen.add(ev.id);
@@ -89,7 +99,7 @@ function notify(ev, server) {
   const k = KIND[ev.kind] || KIND.done;
   const agent = AGENT_NAMES[ev.agent] || ev.agent || 'Agent';
   const project = ev.cwd ? path.basename(ev.cwd) : '';
-  const title = `${k.icon} ${server} · ${agent} ${k.word}`;
+  const title = `${k.icon} ${server} · ${agent} ${k.word} · ${eventTime(ev)}`;
   const subtitle = [ev.source, project && `📁 ${project}`].filter(Boolean).join(' · ');
   let body = ev.task ? `任务：${clip(ev.task, 80)}` : '（无任务描述）';
   if (ev.kind === 'waiting' && ev.result) body = `${clip(ev.result, 60)}｜${body}`;
