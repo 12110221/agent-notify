@@ -1,0 +1,61 @@
+name: Build and publish Agent Notify v0.4.1
+on:
+  push:
+    branches: [release/v0.4.1]
+    paths: [.github/workflows/publish-v0.4.1.yml]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 64a901b9488f2b722752a87dcff965b1734744c4
+          persist-credentials: false
+      - name: Run offline tests
+        run: |
+          bash scripts/test-hooks.sh
+          node scripts/test-daemon.js
+      - name: Build and verify the installable VSIX
+        run: |
+          test "$(node -p 'require("./package.json").version')" = 0.4.1
+          bash scripts/package.sh
+          vsix=agent-notify-0.4.1.vsix
+          unzip -t "$vsix"
+          unzip -p "$vsix" extension/daemon/daemon.js | cmp - daemon/daemon.js
+          unzip -p "$vsix" extension/package.json | cmp - package.json
+          mkdir -p "$RUNNER_TEMP/vsix"
+          unzip -q "$vsix" -d "$RUNNER_TEMP/vsix"
+          app="$RUNNER_TEMP/vsix/extension/notifier/AgentNotify.app"
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/AgentNotify"
+          codesign --verify --deep --strict "$app"
+          shasum -a 256 "$vsix"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: agent-notify-vsix
+          path: agent-notify-0.4.1.vsix
+          if-no-files-found: error
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: agent-notify-vsix
+      - name: Publish GitHub Release with its installable asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create v0.4.1 agent-notify-0.4.1.vsix \
+            --target 64a901b9488f2b722752a87dcff965b1734744c4 --title v0.4.1 --latest --notes-file - <<'NOTES'
+          - SSH 认证或配置错误时停止重连，避免反复失败；临时断线时逐步延长重连间隔。
+          - macOS 通知标题显示事件实际发生的时间。
+          
+          下载 `agent-notify-0.4.1.vsix`，在 VS Code 中运行 `Extensions: Install from VSIX...` 安装。
+          NOTES
