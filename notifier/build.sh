@@ -19,7 +19,7 @@ fi
 
 rm -rf "$OUT" build && mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources" build
 for arch in arm64 x86_64; do
-  swiftc "${SWIFTFLAGS[@]}" -O -target $arch-apple-macos11 -o build/AgentNotify-$arch main.swift
+  swiftc ${SWIFTFLAGS[@]+"${SWIFTFLAGS[@]}"} -O -target $arch-apple-macos11 -o build/AgentNotify-$arch main.swift
 done
 lipo -create build/AgentNotify-arm64 build/AgentNotify-x86_64 -output "$OUT/Contents/MacOS/AgentNotify"
 
@@ -42,7 +42,7 @@ cat > "$OUT/Contents/Info.plist" <<'EOF'
 EOF
 
 # 图标（失败不影响功能）
-if swiftc "${SWIFTFLAGS[@]}" -o build/mkicon mkicon.swift 2>/dev/null; then
+if swiftc ${SWIFTFLAGS[@]+"${SWIFTFLAGS[@]}"} -o build/mkicon mkicon.swift 2>/dev/null; then
   build/mkicon "$OUT/Contents/Resources" || true
 fi
 
