@@ -2,7 +2,7 @@
   "name": "agent-notify",
   "displayName": "Agent Notify",
   "description": "Free your attention：Claude Code、Codex、Antigravity、Gemini CLI、Trae、OpenCode、WorkBuddy、OpenClaw、Manus 在任意服务器上完成任务时弹出可点击的 macOS 通知",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publisher": "agent-notify",
   "license": "MIT",
   "icon": "docs/images/icon.png",
