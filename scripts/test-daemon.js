@@ -78,7 +78,12 @@ curlResponse = JSON.stringify({ ok: true, data: [
 ] });
 d.manusPoll();
 const got = posted.slice(before).map((p) => p.title);
-assert.deepStrictEqual(got, ['✅ Manus 云端 · Manus 完成', '⏳ Manus 云端 · Manus 等待确认', '❌ Manus 云端 · Manus 出错']);
+const bases = ['✅ Manus 云端 · Manus 完成', '⏳ Manus 云端 · Manus 等待确认', '❌ Manus 云端 · Manus 出错'];
+assert.strictEqual(got.length, bases.length);
+got.forEach((title, i) => {
+  assert.ok(title.startsWith(bases[i] + ' · '), title);
+  assert.match(title.slice(bases[i].length + 3), /^(?:\d{2}-\d{2} )?\d{2}:\d{2}$/);
+});
 assert.deepStrictEqual(posted[before].cmd, ['/usr/bin/open', 'https://manus.im/app/a']);
 d.manusPoll(); // 状态没变：不重复通知
 assert.strictEqual(posted.length, before + 3);
