@@ -29,7 +29,7 @@ jobs:
           unzip -q "$vsix" -d "$RUNNER_TEMP/vsix"
           node -e 'const p = require(process.argv[1]); if (p.name !== "agent-notify" || p.version !== "0.4.1" || p.main !== "./extension.js") process.exit(1)' "$RUNNER_TEMP/vsix/extension/package.json"
           app="$RUNNER_TEMP/vsix/extension/notifier/AgentNotify.app"
-          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/AgentNotify"
+          lipo "$app/Contents/MacOS/AgentNotify" -verify_arch arm64 x86_64
           codesign --verify --deep --strict "$app"
           shasum -a 256 "$vsix"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
