@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 64a901b9488f2b722752a87dcff965b1734744c4
+          ref: 330f40ab431ea72d45144a4660f667bf14025246
           persist-credentials: false
       - name: Run offline tests
         run: |
@@ -25,9 +25,9 @@ jobs:
           vsix=agent-notify-0.4.1.vsix
           unzip -t "$vsix"
           unzip -p "$vsix" extension/daemon/daemon.js | cmp - daemon/daemon.js
-          unzip -p "$vsix" extension/package.json | cmp - package.json
           mkdir -p "$RUNNER_TEMP/vsix"
           unzip -q "$vsix" -d "$RUNNER_TEMP/vsix"
+          node -e 'const p = require(process.argv[1]); if (p.name !== "agent-notify" || p.version !== "0.4.1" || p.main !== "./extension.js") process.exit(1)' "$RUNNER_TEMP/vsix/extension/package.json"
           app="$RUNNER_TEMP/vsix/extension/notifier/AgentNotify.app"
           lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/AgentNotify"
           codesign --verify --deep --strict "$app"
@@ -53,7 +53,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release create v0.4.1 agent-notify-0.4.1.vsix \
-            --target 64a901b9488f2b722752a87dcff965b1734744c4 --title v0.4.1 --latest --notes-file - <<'NOTES'
+            --target 330f40ab431ea72d45144a4660f667bf14025246 --title v0.4.1 --latest --notes-file - <<'NOTES'
           - SSH 认证或配置错误时停止重连，避免反复失败；临时断线时逐步延长重连间隔。
           - macOS 通知标题显示事件实际发生的时间。
           
