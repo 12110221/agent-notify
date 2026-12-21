@@ -29,7 +29,7 @@ const fakeCp = {
 };
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'daemon', 'daemon.js'), 'utf8')
-  .replace(/\nmain\(\);\s*$/, '\nmodule.exports = { notify, clickCommand, manusPoll, soundFor, config, manusTasks, setStarted: (t) => { manusStartedAt = t; } };');
+  .replace(/\nmain\(\);\s*$/, '\nmodule.exports = { notify, clickCommand, manusPoll, soundFor, config, manusTasks, FATAL_SSH, DNS_FAIL, RETRY_MAX, DNS_RETRY_MAX, remoteCommand, HEARTBEAT_SEC, STALL_MS, setStarted: (t) => { manusStartedAt = t; } };');
 const m = new Module(path.join(__dirname, 'd.js'));
 m.paths = module.paths;
 const origRequire = m.require.bind(m);
@@ -44,6 +44,21 @@ const ev = (o) => Object.assign({ id: 'e' + ++n, kind: 'done', cwd: '/proj/x', t
 assert.strictEqual(d.soundFor('done'), 'AgentNotify-Done');
 assert.strictEqual(d.soundFor('waiting'), 'AgentNotify-Waiting');
 assert.strictEqual(d.soundFor('error'), 'AgentNotify-Error');
+
+// 1b. 重连分类：代理临时断导致 DNS 解析失败必须持续重连；认证/密钥错误才停止
+const dnsMsg = 'ssh: Could not resolve hostname d1000.example.net: nodename nor servname provided, or not known';
+assert.ok(d.DNS_FAIL.test(dnsMsg));
+assert.ok(!d.FATAL_SSH.test(dnsMsg), 'DNS 解析失败不应停止重连');
+assert.ok(d.FATAL_SSH.test('Permission denied (publickey).'));
+assert.ok(d.FATAL_SSH.test('Host key verification failed.'));
+assert.ok(!d.FATAL_SSH.test('Connection to host closed by remote host.'));
+assert.ok(d.DNS_RETRY_MAX <= 120 && d.RETRY_MAX <= 300, '重连上限应较短');
+
+// 1c. 远端连接：定期发心跳；本机看门狗在静默卡死时断开重连
+assert.ok(d.remoteCommand(0).includes('tail -n 0 -F ~/.agent-notify/events.jsonl'));
+assert.ok(d.remoteCommand(300).includes('tail -n 300 -F ~/.agent-notify/events.jsonl'));
+assert.ok(d.remoteCommand(0).includes(`_now`) && d.remoteCommand(0).includes(`sleep ${d.HEARTBEAT_SEC}`));
+assert.ok(d.HEARTBEAT_SEC * 2 < d.STALL_MS / 1000, '心跳间隔应明显小于卡死判定时间');
 
 // 2. 同一会话、同一类型 15 秒内只通知一次（Trae 双路径上报）
 d.notify(ev({ agent: 'trae', session: 's1', source: 'Trae 应用', app: 'Trae' }), '本机');

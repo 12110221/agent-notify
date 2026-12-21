@@ -298,10 +298,24 @@ function watchLocal() {
 
 // ---------- 远端：ssh 长连接 tail -F ----------
 // 堡垒机保护：正常情况下每台服务器只保持 1 条长连接，不轮询。
-// 断线重连从 60 秒开始翻倍，最长 30 分钟；连接稳定 10 分钟以上才重置间隔，避免"连上就被踢"时高频重连。
-// 认证失败、主机名无法解析等重试也不会好的错误，直接停止该服务器的重连，等待人工处理。
-const RETRY_MIN = 60, RETRY_MAX = 30 * 60, STABLE_MS = 10 * 60 * 1000;
-const FATAL_SSH = /Permission denied|Too many authentication failures|Could not resolve hostname|Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED|account (?:is )?(?:locked|disabled|expired)|被锁定|已禁用/i;
+// 断线重连从 60 秒开始翻倍，最长 5 分钟；连接稳定 10 分钟以上才重置间隔，避免"连上就被踢"时高频重连。
+// 只有认证失败、主机密钥变化、账号被锁这类重试也不会好的错误才停止重连，等待人工处理。
+// 域名解析失败几乎总是本机代理/DNS 临时断开，代理恢复后应自动接回，所以按普通断线持续重试（上限更短）。
+const RETRY_MIN = 60, RETRY_MAX = 5 * 60, STABLE_MS = 10 * 60 * 1000;
+const DNS_RETRY_MAX = 2 * 60;
+const FATAL_SSH = /Permission denied|Too many authentication failures|Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED|account (?:is )?(?:locked|disabled|expired)|被锁定|已禁用/i;
+const DNS_FAIL = /Could not resolve hostname/i;
+
+// 远端每 25 秒回一行心跳；本机超过 90 秒收不到任何数据就认为连接已静默卡死
+// （堡垒机/网络半开时 ssh 进程不会退出，tail 也不再输出），主动断开重连。
+const HEARTBEAT_SEC = 25, STALL_MS = 90 * 1000;
+
+function remoteCommand(n) {
+  return 'mkdir -p ~/.agent-notify && touch ~/.agent-notify/events.jsonl && ' +
+    `( tail -n ${n} -F ~/.agent-notify/events.jsonl & TP=$!; ` +
+    `trap 'kill $TP 2>/dev/null' EXIT; ` +
+    `while kill -0 $TP 2>/dev/null; do echo '{"_now": '$(date +%s)'}'; sleep ${HEARTBEAT_SEC}; done; wait $TP )`;
+}
 
 class RemoteWatcher {
   constructor(host) {
@@ -315,11 +329,8 @@ class RemoteWatcher {
   start() {
     if (this.stopped) return;
     const n = this.lastTs === null ? 0 : 300; // 首次只看新事件；重连时补齐断线期间的
-    // 先输出远端当前时间作为基准，再持续 tail
-    const remote =
-      'mkdir -p ~/.agent-notify && touch ~/.agent-notify/events.jsonl && ' +
-      'echo "{\\"_now\\": $(date +%s)}" && ' +
-      `exec tail -n ${n} -F ~/.agent-notify/events.jsonl`;
+    // 先输出远端当前时间作为基准，再持续 tail；tail 活着期间每分钟发心跳
+    const remote = remoteCommand(n);
     setStatus(this.host, { state: 'connecting', error: '' });
     const p = spawn('/usr/bin/ssh', [
       '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20',
@@ -331,13 +342,25 @@ class RemoteWatcher {
     const startedAt = Date.now();
     let stderr = '';
     let remoteNow = 0;
+    let lastData = Date.now();
+    let stallKill = false;
+    const stallTimer = setInterval(() => {
+      if (this.proc !== p) return;
+      if (Date.now() - lastData > STALL_MS) {
+        stallKill = true;
+        log(`[${this.host}] ${Math.round((Date.now() - lastData) / 1000)} 秒没收到远端数据，重新连接`);
+        p.kill();
+      }
+    }, 15000);
     const onLine = (l) => {
       let ev;
       try { ev = JSON.parse(l); } catch (e) { return; }
       if (ev._now) {
         remoteNow = ev._now;
         if (this.lastTs === null) this.lastTs = ev._now;
-        setStatus(this.host, { state: 'connected', since: Date.now(), error: '' });
+        const cur = status[this.host] || {};
+        if (cur.state !== 'connected') setStatus(this.host, { state: 'connected', since: Date.now(), error: '' });
+        else if (cur.error) setStatus(this.host, { error: '' });
         return;
       }
       if (!ev.ts || ev.ts <= this.lastTs) return; // 已通知过的旧事件
@@ -345,11 +368,13 @@ class RemoteWatcher {
       if (remoteNow && ev.ts < remoteNow - 3600) return; // 断线超过 1 小时的就不补了
       notify(ev, this.host);
     };
-    p.stdout.on('data', lineSplitter(onLine));
+    p.stdout.on('data', (d) => { lastData = Date.now(); lineSplitter(onLine)(d); });
     p.stderr.on('data', (d) => { stderr = (stderr + d.toString()).slice(-500); });
     p.on('exit', (code) => {
+      clearInterval(stallTimer);
       if (this.proc !== p) return;
-      const msg = stderr.replace(/Welcome to JumpServer SSH Server\s*/g, '').trim();
+      const msg = stallKill ? `连接静默超时（${Math.round(STALL_MS / 1000)} 秒无数据）`
+        : stderr.replace(/Welcome to JumpServer SSH Server\s*/g, '').trim();
       log(`[${this.host}] ssh 退出 code=${code} ${msg}`);
       if (this.stopped) return;
       if (FATAL_SSH.test(msg)) {
@@ -358,11 +383,12 @@ class RemoteWatcher {
         return;
       }
       if (Date.now() - startedAt >= STABLE_MS) this.backoff = RETRY_MIN; // 稳定连接过才重置
-      const wait = Math.round(this.backoff * (0.8 + Math.random() * 0.4)); // 加抖动，多台服务器不同时重连
+      const cap = DNS_FAIL.test(msg) ? DNS_RETRY_MAX : RETRY_MAX; // 解析失败很快会恢复，别等太久
+      const wait = Math.round(Math.min(this.backoff, cap) * (0.8 + Math.random() * 0.4)); // 加抖动，多台服务器不同时重连
       log(`[${this.host}] ${wait} 秒后重连`);
       setStatus(this.host, { state: 'disconnected', error: (msg || `ssh 退出 (${code})`) + `（${wait} 秒后重连）` });
       setTimeout(() => this.start(), wait * 1000);
-      this.backoff = Math.min(this.backoff * 2, RETRY_MAX);
+      this.backoff = Math.min(this.backoff * 2, cap);
     });
   }
 
@@ -468,6 +494,7 @@ function main() {
   singleInstance();
   checkNotifier();
   setInterval(checkNotifier, 10 * 60 * 1000);
+  setInterval(writeStatus, 60 * 1000); // 每分钟刷新一次状态文件的 updated，作为存活心跳
   loadConfig();
   watchLocal();
   syncServers();
